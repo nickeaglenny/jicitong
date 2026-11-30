@@ -1,0 +1,27 @@
+# Android / Gradle
+*.iml
+.gradle/
+build/
+captures/
+local.properties
+.cxx/
+*.apk
+*.aab
+*.keystore
+keystore.properties
+dist/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Toolchains downloaded for local verification
+.tools/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Logs
+*.log
