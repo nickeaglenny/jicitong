@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -93,10 +92,8 @@ fun JiciTongApp() {
                     NavigationBarItem(
                         selected = route == ROUTE_PLANNER,
                         onClick = {
-                            navController.navigate(ROUTE_PLANNER) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
+                            if (route != ROUTE_PLANNER) {
+                                navController.popBackStack(ROUTE_PLANNER, inclusive = false)
                             }
                         },
                         icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
@@ -105,10 +102,10 @@ fun JiciTongApp() {
                     NavigationBarItem(
                         selected = route == ROUTE_SETTINGS,
                         onClick = {
-                            navController.navigate(ROUTE_SETTINGS) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
+                            if (route != ROUTE_SETTINGS) {
+                                navController.navigate(ROUTE_SETTINGS) {
+                                    launchSingleTop = true
+                                }
                             }
                         },
                         icon = { Icon(Icons.Default.Settings, contentDescription = null) },
