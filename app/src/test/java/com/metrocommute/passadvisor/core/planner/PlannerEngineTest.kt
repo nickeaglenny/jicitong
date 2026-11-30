@@ -40,6 +40,17 @@ class PlannerEngineTest {
 
 
     @Test
+    fun `12月1的续购日应与1月1首购日一致`() {
+        val dec1 = engine.plan(input(LocalDate.of(2026, 12, 1)), table)
+        val jan1 = engine.plan(input(LocalDate.of(2027, 1, 1)), table)
+        val first = assertNotNullAndGet(dec1.firstPurchase)
+        val next = first.nextPurchase ?: error("missing next purchase")
+        val jan1First = assertNotNullAndGet(jan1.firstPurchase)
+        assertEquals(jan1First.activationDate, next.date)
+        assertEquals(jan1First.packageOption, next.packageOption)
+    }
+
+    @Test
     fun `35次单票窗口节省不应高于45次`() {
         val result = engine.plan(input(LocalDate.of(2026, 12, 1)), table)
         val p35 = result.packageOptions.first { it.packageOption == PassPackage.RIDES_35 }

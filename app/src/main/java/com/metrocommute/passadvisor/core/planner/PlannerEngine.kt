@@ -68,8 +68,16 @@ class PlannerEngine {
         )
 
         val firstPurchase = firstCandidate?.let { candidate ->
-            val continuation = solver.walk(candidate.simulation.nextDay, candidate.simulation.endSpentCents)
-            val next = continuation.segments.filterIsInstance<PlanSegment.Pass>().firstOrNull()
+            val nextStart = days.getOrNull(candidate.simulation.nextDay)
+            val next = nextStart?.let {
+                nextPurchaseAfter(
+                    input = input,
+                    calendar = calendar,
+                    fares = fares,
+                    startDate = it,
+                    spentCents = candidate.simulation.endSpentCents,
+                )
+            }
             PurchaseRecommendation(
                 activationDate = candidate.date,
                 activationIsMakeupWorkday = calendar.isMakeupWorkday(candidate.date),
@@ -84,7 +92,7 @@ class PlannerEngine {
                 windowSavingsCents = candidate.windowSavingsCents,
                 purchaseWindowStart = maxOf(candidate.date.minusDays(7), SALE_START_DATE),
                 purchaseWindowEnd = candidate.date,
-                nextPurchase = next?.let { NextPurchase(it.start, it.packageOption, it.priceCents) },
+                nextPurchase = next,
             )
         }
 
@@ -215,6 +223,40 @@ class PlannerEngine {
             date = date.plusDays(1)
         }
         return spent
+    }
+
+    /**
+     * 下一张票独立用完整视界重新找“最早可接受”的首购日。
+     * 不能直接取首购后剩余 DP 路径里的第一张票：那条路径受当前视界和
+     * 1 元容差影响，可能与用户把日期改到票期结束后重新测算的结果不同。
+     */
+    private fun nextPurchaseAfter(
+        input: PlannerInput,
+        calendar: CommuteCalendar,
+        fares: FareRules,
+        startDate: LocalDate,
+        spentCents: Int,
+    ): NextPurchase? {
+        val nextDays = List(input.horizonDays + 1) { startDate.plusDays(it.toLong()) }
+        val nextSolver = Solver(
+            days = nextDays,
+            calendar = calendar,
+            fares = fares,
+            ridesPerDay = input.ridesPerCommuteDay,
+            packages = input.packages,
+            penaltyCents = input.convenienceCostCents,
+            validityDays = input.validityDays,
+        )
+        val candidate = nextSolver.findFirstPurchase(
+            initialSpent = fares.spentState(spentCents),
+            maxSearchDay = min(input.searchDays, nextDays.lastIndex),
+            tieToleranceCents = input.tieToleranceCents,
+        ) ?: return null
+        return NextPurchase(
+            date = candidate.date,
+            packageOption = candidate.packageOption,
+            priceCents = candidate.packageOption.priceCents,
+        )
     }
 }
 
@@ -710,5 +752,4 @@ private class Solver(
 
     private fun key(day: Int, spent: Int): Long = day.toLong() * 10_001L + spent.toLong()
 }
-
 

@@ -60,7 +60,7 @@ scripts/           版本号维护脚本
 
 ## 版本
 
-当前 `1.1.3`（versionCode `10103`）。版本号规则、发布流程见 [docs/RELEASE.md](docs/RELEASE.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。
+当前 `1.1.4`（versionCode `10104`）。版本号规则、发布流程见 [docs/RELEASE.md](docs/RELEASE.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 文档
 
@@ -85,6 +85,7 @@ scripts/           版本号维护脚本
 ## 许可
 
 应用代码采用 MIT License，见 [LICENSE](LICENSE)。AndroidX、Kotlin、kotlinx.serialization 等依赖遵循各自 Apache-2.0 许可，见 [NOTICE](NOTICE)。
+
 
 
 
