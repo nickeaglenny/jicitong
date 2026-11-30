@@ -81,18 +81,27 @@ import com.metrocommute.passadvisor.ui.formatYuan
 import com.metrocommute.passadvisor.ui.formatYuanWithSymbol
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalLayoutApi::class)
+import androidx.compose.material3.Icon
+import com.metrocommute.passadvisor.core.model.HolidayTable
+import com.metrocommute.passadvisor.data.settings.AppSettings
+import com.metrocommute.passadvisor.ui.TodayDecision
+import com.metrocommute.passadvisor.ui.todayDecision
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
 @Composable
 fun PlannerScreen(
     state: PlannerUiState,
     viewModel: PlannerViewModel,
-    onOpenPrivacy: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val context = LocalContext.current
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
-    var showAdvanced by rememberSaveable { mutableStateOf(false) }
+    var showDetails by rememberSaveable { mutableStateOf(false) }
     var showCalendarRationale by rememberSaveable { mutableStateOf(false) }
+    val today = LocalDate.now()
+    val displayDate = state.result?.startDate ?: state.settings.planDate
+    val planDateAdjusted = state.result?.planDateAdjusted == true
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -102,7 +111,7 @@ fun PlannerScreen(
 
     if (showDatePicker) {
         JiciDatePickerDialog(
-            initialDate = state.settings.planDate,
+            initialDate = displayDate,
             onDismiss = { showDatePicker = false },
             onConfirm = { date ->
                 showDatePicker = false
@@ -124,16 +133,10 @@ fun PlannerScreen(
             confirmButton = {
                 Button(onClick = {
                     showCalendarRationale = false
-                    if (viewModel.hasCalendarPermission()) {
-                        viewModel.syncCalendar()
-                    } else {
-                        permissionLauncher.launch(Manifest.permission.READ_CALENDAR)
-                    }
+                    if (viewModel.hasCalendarPermission()) viewModel.syncCalendar() else permissionLauncher.launch(Manifest.permission.READ_CALENDAR)
                 }) { Text("继续") }
             },
-            dismissButton = {
-                TextButton(onClick = { showCalendarRationale = false }) { Text("取消") }
-            },
+            dismissButton = { TextButton(onClick = { showCalendarRationale = false }) { Text("取消") } },
         )
     }
 
@@ -142,14 +145,13 @@ fun PlannerScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { HeroCard() }
         item {
-            InputCard(
-                state = state,
-                viewModel = viewModel,
-                showAdvanced = showAdvanced,
-                onToggleAdvanced = { showAdvanced = !showAdvanced },
+            DateQueryCard(
+                date = displayDate,
+                today = today,
+                adjusted = planDateAdjusted,
                 onPickDate = { showDatePicker = true },
+                onToday = { viewModel.setPlanDate(today) },
             )
         }
         item {
@@ -167,42 +169,48 @@ fun PlannerScreen(
                     }
                 }
             } else {
-                ResultCard(result = result, settings = state.settings)
+                DecisionCard(
+                    result = result,
+                    holidayTable = state.holidayTable,
+                    onMarkWorkday = viewModel::addExtraWorkDay,
+                )
             }
         }
         state.error?.let { message ->
             item {
                 SectionCard(containerColor = MaterialTheme.colorScheme.errorContainer) {
-                    Text(
-                        text = "测算失败：$message",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                    )
+                    Text("测算失败：$message", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
         state.result?.let { result ->
-            item { WhyCard(state = state, result = result) }
-            item { ComparisonCard(result = result) }
-            item { TimelineCard(result = result) }
+            item { SettingsSummary(settings = state.settings, onOpenSettings = onOpenSettings) }
             item {
-                HolidayCard(
-                    state = state,
-                    viewModel = viewModel,
-                    onOpenSettings = onOpenSettings,
-                    onRequestCalendar = { showCalendarRationale = true },
-                    onOpenAppSettings = {
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                "package:${context.packageName}".toUri(),
-                            ),
-                        )
-                    },
-                )
+                TextButton(onClick = { showDetails = !showDetails }) {
+                    Text(if (showDetails) "收起详细方案" else "详细方案与原因")
+                }
             }
-            if (result.warnings.isNotEmpty()) {
-                item { WarningCard(result) }
+            if (showDetails) {
+                item { WhyCard(state = state, result = result) }
+                item { ComparisonCard(result = result) }
+                item { TimelineCard(result = result) }
+                item {
+                    HolidayCard(
+                        state = state,
+                        viewModel = viewModel,
+                        onOpenSettings = onOpenSettings,
+                        onRequestCalendar = { showCalendarRationale = true },
+                        onOpenAppSettings = {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    "package:${context.packageName}".toUri(),
+                                ),
+                            )
+                        },
+                    )
+                }
+                if (result.warnings.isNotEmpty()) item { WarningCard(result) }
             }
         }
         item {
@@ -217,163 +225,117 @@ fun PlannerScreen(
 }
 
 @Composable
-private fun HeroCard() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                brush = Brush.linearGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primaryContainer,
-                        MaterialTheme.colorScheme.secondaryContainer,
-                    ),
-                ),
-                shape = RoundedCornerShape(24.dp),
-            )
-            .padding(horizontal = 20.dp, vertical = 20.dp),
+private fun DateQueryCard(
+    date: LocalDate,
+    today: LocalDate,
+    adjusted: Boolean,
+    onPickDate: () -> Unit,
+    onToday: () -> Unit,
+) {
+    val isToday = date == today
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        onClick = onPickDate,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Pill(
-                text = "2026.12 新票价 · 计次票",
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            )
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(if (isToday) "今天" else "查询日期", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.weight(1f))
+                Icon(Icons.Default.DateRange, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(6.dp))
+                Text("改日期", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
             Text(
-                text = "先刷交通卡，还是现在买计次票？",
+                text = if (date.year == today.year) date.formatMonthDayWeekCn() else date.formatFullCn(),
                 style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                fontWeight = FontWeight.Bold,
             )
-            Text(
-                text = "按你的通勤规律和 2027 年放假安排，算出最划算的激活日。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
-            )
+            if (!isToday && !adjusted) {
+                TextButton(onClick = onToday) { Text("回到今天") }
+            }
+            if (adjusted) {
+                Text(
+                    text = "新票价自 2026 年 12 月 1 日起，已按该日计算",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun InputCard(
-    state: PlannerUiState,
-    viewModel: PlannerViewModel,
-    showAdvanced: Boolean,
-    onToggleAdvanced: () -> Unit,
-    onPickDate: () -> Unit,
+private fun DecisionCard(
+    result: PlanResult,
+    holidayTable: HolidayTable?,
+    onMarkWorkday: (LocalDate) -> Unit,
 ) {
-    val settings = state.settings
-    SectionCard {
-        SectionHeader(
-            title = "你的通勤",
-            subtitle = "只影响本机测算，不会上传",
-        )
-        DatePickerField(
-            label = "计划激活日",
-            date = settings.planDate,
-            onClick = onPickDate,
-        )
-
-        ThinDivider()
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("单程常规票价", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                text = "填交通卡/乘车码的单程扣款",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            NumberField(
-                value = settings.fareYuan,
-                onValueChange = viewModel::setFareYuan,
-                range = 1..50,
-                label = "票价",
-                suffix = "元/次",
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            listOf(3, 4, 5, 6, 8, 10).forEach { value ->
-                FilterChip(
-                    selected = settings.fareYuan == value,
-                    onClick = { viewModel.setFareYuan(value) },
-                    label = { Text("¥$value") },
-                )
-            }
-        }
-
-        ThinDivider()
-        Text("每个通勤日乘几次", style = MaterialTheme.typography.bodyLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            (1..4).forEach { value ->
-                FilterChip(
-                    selected = settings.ridesPerCommuteDay == value,
-                    onClick = { viewModel.setRidesPerDay(value) },
-                    label = { Text("$value 次") },
-                )
-            }
-        }
+    val decision = result.todayDecision()
+    val isToday = result.startDate == LocalDate.now()
+    val isBuy = decision is TodayDecision.Buy
+    val background = if (isBuy) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+    SectionCard(containerColor = background) {
         Text(
-            text = "往返通勤一般选 2 次；只坐单程或有接驳时按实际调整。",
+            text = if (isToday) "今天" else result.startDate.formatFullCn(),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-
-        ThinDivider()
-        Text("计次票套餐", style = MaterialTheme.typography.bodyLarge)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            val options: List<PassPackage?> = listOf(null) + PassPackage.entries
-            options.forEach { packageOption ->
-                FilterChip(
-                    selected = settings.fixedPackageRides == packageOption?.rides,
-                    onClick = { viewModel.setFixedPackage(packageOption) },
-                    label = {
-                        Text(
-                            if (packageOption == null) "自动" else "${packageOption.rides}次",
-                        )
-                    },
-                )
-            }
+        val headline = when (decision) {
+            is TodayDecision.Buy -> "买 ${decision.purchase.packageOption.rides} 次卡并激活"
+            is TodayDecision.UseCard, is TodayDecision.NoPass -> "用交通卡"
+            is TodayDecision.RestDay -> "这天不用通勤"
         }
-        Text(
-            text = if (settings.fixedPackageRides == null) {
-                "自动会在四档里选最划算的；长假期附近可能选 35 次而不是 45 次。"
-            } else {
-                "只看 ${settings.fixedPackageRides} 次票；如果它不划算，会建议继续用交通卡。"
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        TextButton(onClick = onToggleAdvanced) {
-            Text(if (showAdvanced) "收起高级设置" else "高级设置（本月累计、麻烦成本）")
-        }
-        AnimatedVisibility(visible = showAdvanced) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OptionalYuanField(
-                    value = settings.monthlySpentOverrideYuan,
-                    onValueChange = viewModel::setMonthlySpentOverride,
+        Text(headline, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        when (decision) {
+            is TodayDecision.Buy -> {
+                ThinDivider()
+                val purchase = decision.purchase
+                Text(
+                    text = "票期至 ${purchase.windowEnd.formatMonthDayCn()} · 用 ${purchase.ridesUsed} 次，剩 ${purchase.ridesWasted} 次",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (purchase.windowSavingsCents > 0) {
                     Text(
-                        text = "每次买票的麻烦成本：¥${settings.convenienceYuan}",
+                        text = "票期内比交通卡省 ${formatYuanWithSymbol(purchase.windowSavingsCents)}",
                         style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
                     )
+                }
+                purchase.nextPurchase?.let {
                     Text(
-                        text = "只用于判断“为几块钱换票值不值”，不计入实际花费。",
+                        text = "下次续购：${it.date.formatMonthDayCn()} 买 ${it.packageOption.rides} 次",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Slider(
-                        value = settings.convenienceYuan.toFloat(),
-                        onValueChange = { viewModel.setConvenienceYuan(it.roundToInt()) },
-                        valueRange = 0f..20f,
-                        steps = 19,
-                    )
+                }
+            }
+            is TodayDecision.UseCard -> NextPurchaseBlock(result, decision.nextPurchase, holidayTable)
+            is TodayDecision.NoPass -> {
+                ThinDivider()
+                Text("暂不建议买计次票", style = MaterialTheme.typography.titleMedium)
+                Text("按当前票价和通勤规律，未来一段时间计次票不划算。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            is TodayDecision.RestDay -> {
+                ThinDivider()
+                Text(
+                    text = if (decision.holidayName != null) "按内置日历，这天是${decision.holidayName}假期。" else "按内置日历，这天是休息日。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                decision.nextPurchase?.let { NextPurchaseBlock(result, it, holidayTable, showDivider = false, showCardRange = false) }
+                    ?: Text("暂时没有更划算的激活日。", style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { onMarkWorkday(result.startDate) }) {
+                    Text("这天要上班？标记为上班日")
                 }
             }
         }
@@ -381,131 +343,72 @@ private fun InputCard(
 }
 
 @Composable
-private fun ResultCard(result: PlanResult, settings: com.metrocommute.passadvisor.data.settings.AppSettings) {
-    val purchase = result.firstPurchase
-    if (purchase == null) {
-        SectionCard(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
-            Text(
-                text = "先别买计次票",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = "按当前票价和通勤规律，未来约 6 个月计次票不比交通卡更省。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            ThinDivider()
-            val cheapest = PassPackage.entries.minByOrNull { it.perRideCents }
-            KeyValueRow(
-                label = "最低计次票单次价",
-                value = cheapest?.let { formatPerRide(it.perRideCents) } ?: "—",
-            )
-            val effectiveFare = if (result.initialSpentCents >= 9_000) settings.fareYuan * 90 else settings.fareYuan * 100
-            KeyValueRow(
-                label = "当前常规票单次价",
-                value = formatPerRide(effectiveFare),
-            )
-            Text(
-                text = "票价越低、假期越长，计次票越难用回本。可以继续用交通卡，等票价或通勤变化再算。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+private fun NextPurchaseBlock(
+    result: PlanResult,
+    next: PurchaseRecommendation,
+    holidayTable: HolidayTable?,
+    showDivider: Boolean = true,
+    showCardRange: Boolean = true,
+) {
+    if (showDivider) ThinDivider()
+    val days = ChronoUnit.DAYS.between(result.startDate, next.activationDate)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column {
+            Text("还要", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${days}天", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         }
-        return
+        Column(modifier = Modifier.weight(1f)) {
+            Text(next.activationDate.formatMonthDayWeekCn(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            if (next.activationIsMakeupWorkday) {
+                Text("调休上班", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            Text("买 ${next.packageOption.rides} 次卡并激活", style = MaterialTheme.typography.titleMedium)
+        }
     }
-
-    val sameAsRequested = purchase.activationDate == result.startDate
-    val activationLabel = purchase.activationDate.formatMonthDayWeekCn() +
-        if (purchase.activationIsMakeupWorkday) "（调休上班）" else ""
-    val background = MaterialTheme.colorScheme.primaryContainer
-    val foreground = MaterialTheme.colorScheme.onPrimaryContainer
-    SectionCard(containerColor = background) {
+    if (showCardRange) {
         Text(
-            text = if (sameAsRequested) "按计划买就行" else "先别买，等到 $activationLabel",
-            style = MaterialTheme.typography.headlineSmall,
-            color = foreground,
-        )
-        Text(
-            text = if (sameAsRequested) {
-                "${purchase.activationDate.formatFullCn()}激活 ${purchase.packageOption.rides} 次票"
-            } else {
-                "${purchase.activationDate.formatMonthDayCn()}前继续用交通卡；当天再买并激活 ${purchase.packageOption.rides} 次票。"
-            },
+            text = "${result.startDate.formatMonthDayCn()}—${next.activationDate.minusDays(1).formatMonthDayCn()}：通勤时用交通卡",
             style = MaterialTheme.typography.bodyMedium,
-            color = foreground.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ThinDivider(color = foreground.copy(alpha = 0.18f))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "${purchase.packageOption.rides} 次票",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = foreground.copy(alpha = 0.72f),
-                )
-                Text(
-                    text = formatYuanWithSymbol(purchase.priceCents),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = foreground,
-                )
-                Text(
-                    text = formatPerRide(purchase.packageOption.perRideCents),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = foreground.copy(alpha = 0.72f),
-                )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "预计比全程交通卡省",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = foreground.copy(alpha = 0.72f),
-                )
-                Text(
-                    text = formatYuanWithSymbol(result.savingsCents),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = foreground,
-                )
-                Text(
-                    text = "未来约 6 个月",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = foreground.copy(alpha = 0.72f),
-                )
-            }
-        }
-        ThinDivider(color = foreground.copy(alpha = 0.18f))
+    }
+    val waitingHolidays = holidayTable?.periods.orEmpty().filter {
+        !it.endInclusive.isBefore(result.startDate) && it.start.isBefore(next.activationDate)
+    }
+    if (waitingHolidays.isNotEmpty()) {
+        val names = waitingHolidays.joinToString("、") { it.name }
+        val daysOff = waitingHolidays.sumOf { it.days }
         Text(
-            text = "购买窗口：${purchase.purchaseWindowStart.formatMonthDayCn()}—${purchase.purchaseWindowEnd.formatMonthDayCn()}。" +
-                "建议激活当天再买；购买后 7 天内必须激活，别提前囤。",
+            text = "避开${names}${daysOff}天假；${next.activationDate.formatMonthDayCn()}票期能用${next.ridesUsed}次。",
             style = MaterialTheme.typography.bodySmall,
-            color = foreground.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (purchase.nextPurchase != null) {
-            val next = purchase.nextPurchase
-            Text(
-                text = "这张用完后：${next.date.formatMonthDayCn()}再买 ${next.packageOption.rides} 次票（${formatYuanWithSymbol(next.priceCents)}）。",
-                style = MaterialTheme.typography.bodySmall,
-                color = foreground.copy(alpha = 0.82f),
-            )
-        }
-        val requested = result.requestedAnalysis
-        if (!sameAsRequested && requested != null) {
-            val delta = requested.deltaVsOptimalCents
-            val deltaText = when {
-                delta > 0 -> "多花 ${formatYuanWithSymbol(delta)}"
-                delta < 0 -> "少花 ${formatYuanWithSymbol(-delta)}"
-                else -> "基本持平"
-            }
-            Text(
-                text = "如果按原计划 ${requested.requestedDate.formatMonthDayCn()} 买 ${requested.packageOption.rides} 次：" +
-                    "窗口内 ${requested.regularRidesInWindow} 次需补常规票、票剩 ${requested.ridesWasted} 次；" +
-                    "整个测算期比推荐方案$deltaText。",
-                style = MaterialTheme.typography.bodySmall,
-                color = foreground.copy(alpha = 0.82f),
-            )
-        }
+    } else {
+        Text(
+            text = "${next.activationDate.formatMonthDayCn()}票期能用${next.ridesUsed}次，剩${next.ridesWasted}次。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun SettingsSummary(settings: AppSettings, onOpenSettings: () -> Unit) {
+    val packageLabel = settings.fixedPackageRides?.let { "${it}次" } ?: "自动"
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "${settings.fareYuan}元/次 · ${settings.ridesPerCommuteDay}次/工作日 · $packageLabel",
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = onOpenSettings) { Text("设置") }
     }
 }
 

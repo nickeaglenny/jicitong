@@ -135,7 +135,6 @@ fun JiciTongApp() {
                     PlannerScreen(
                         state = state,
                         viewModel = viewModel,
-                        onOpenPrivacy = { navController.navigate(ROUTE_PRIVACY) },
                         onOpenSettings = { navController.navigate(ROUTE_SETTINGS) },
                     )
                 }
