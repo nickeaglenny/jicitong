@@ -32,10 +32,12 @@ class PlannerEngineTest {
         val purchase = assertNotNullAndGet(result.firstPurchase)
         assertEquals(PassPackage.RIDES_45, purchase.packageOption)
         assertEquals(LocalDate.of(2026, 12, 1), purchase.activationDate)
-        assertEquals(44, purchase.ridesUsed)
-        assertEquals(1, purchase.ridesWasted)
+        assertEquals(LocalDate.of(2026, 12, 31), purchase.windowEnd)
+        assertEquals(45, purchase.ridesUsed)
+        assertEquals(0, purchase.ridesWasted)
         assertTrue(result.savingsCents > 0)
     }
+
 
     @Test
     fun `35次单票窗口节省不应高于45次`() {
@@ -63,14 +65,17 @@ class PlannerEngineTest {
     }
 
     @Test
-    fun `只买45次时春节前应等待`() {
+    fun `只买45次时春节前也会买`() {
         val result = engine.plan(
             input(LocalDate.of(2027, 1, 20), fixedPackage = PassPackage.RIDES_45),
             table,
         )
         val purchase = assertNotNullAndGet(result.firstPurchase)
         assertEquals(PassPackage.RIDES_45, purchase.packageOption)
-        assertTrue(!purchase.activationDate.isBefore(LocalDate.of(2027, 2, 14)))
+        assertEquals(LocalDate.of(2027, 1, 20), purchase.activationDate)
+        assertEquals(38, purchase.ridesUsed)
+        assertEquals(7, purchase.ridesWasted)
+        assertTrue(purchase.windowSavingsCents > 0)
     }
 
     @Test

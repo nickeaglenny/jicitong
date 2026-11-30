@@ -13,7 +13,7 @@ import kotlin.math.min
  *
  * 模型：
  * - 每个通勤日按 [PlannerInput.ridesPerCommuteDay] 次乘车；
- * - 计次票在激活日起 [PlannerInput.validityDays] 个自然日内有效，优先消耗次数，过期作废；
+ * - 计次票在激活日及之后 [PlannerInput.validityDays - 1] 个自然日内有效（共 31 天），优先消耗次数，过期作废；
  * - 同一时间只持有一份计次票，用完或过期后才能买下一份；
  * - 计次票金额和乘次都不计入每月 90 元满额累计；
  * - 常规票按自然月累计，满 90 元后后续票价 9 折；
@@ -303,7 +303,7 @@ private class Solver(
                 val simulation = simulatePass(day, packageOption, spent)
                 val windowBaseline = windowRegularCost(day, spent)
                 val windowSavings = windowBaseline - packageOption.priceCents - simulation.windowRegularCostCents
-                // 只考虑在自身 30 天票期内就比全程常规票更省的票；
+                // 只考虑在自身 31 天票期内就比全程常规票更省的票；
                 // 避免为了“给下一张票对齐周期”而先买一张本身亏钱的票。
                 if (windowSavings <= 0) continue
                 val total = penaltyCents + packageOption.priceCents + simulation.regularCostCents +
@@ -654,7 +654,7 @@ private class Solver(
     }
 
     /**
-     * 完整 30 天窗口内，票用完后仍需补的常规票成本/次数。
+     * 完整 31 天窗口内，票用完后仍需补的常规票成本/次数。
      * 用于“窗口内省”的可比口径；不能用 simulatePass 的 regularCostCents，
      * 因为后者在票提前用完时就停止累计。
      */
@@ -710,4 +710,5 @@ private class Solver(
 
     private fun key(day: Int, spent: Int): Long = day.toLong() * 10_001L + spent.toLong()
 }
+
 

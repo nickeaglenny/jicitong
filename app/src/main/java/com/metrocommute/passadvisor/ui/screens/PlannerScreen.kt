@@ -452,9 +452,9 @@ private fun WhyCard(state: PlannerUiState, result: PlanResult) {
                 "票期与 $names 重叠，共 $days 天假；假期越多，计次票越容易用不完，所以要把激活日往后挪。",
             )
         } else if (requested == null || requested.requestedDate == purchase.activationDate || requestedOverlap.isEmpty()) {
-            BulletRow("票期内没有法定长假，30 天窗口能覆盖较多通勤日，不需要为了避假而等待。")
+            BulletRow("票期内没有法定长假，31 天窗口能覆盖较多通勤日，不需要为了避假而等待。")
         } else {
-            BulletRow("推荐票期避开了假期，30 天窗口能覆盖更完整的通勤日；这次等待是值得的。")
+            BulletRow("推荐票期避开了假期，31 天窗口能覆盖更完整的通勤日；这次等待是值得的。")
         }
         val monthly = result.initialSpentCents
         val regularNow = if (monthly >= 9_000) (state.settings.fareYuan * 90) else state.settings.fareYuan * 100
@@ -475,7 +475,7 @@ private fun ComparisonCard(result: PlanResult) {
     SectionCard {
         SectionHeader(
             title = "四档套餐单票对比",
-            subtitle = "单票自身 30 天账：票用完后按交通卡补足；不等于全程方案，首购日以顶部为准。",
+            subtitle = "单票自身 31 天账（含激活日）：票用完后按交通卡补足；不等于全程方案，首购日以顶部为准。",
         )
         Row(modifier = Modifier.fillMaxWidth()) {
             Text("套餐", modifier = Modifier.weight(1.1f), style = MaterialTheme.typography.labelMedium)
@@ -485,7 +485,7 @@ private fun ComparisonCard(result: PlanResult) {
         }
         ThinDivider()
         result.packageOptions.forEach { option ->
-            // 每一行只回答“这张票自己用 30 天值不值”，不替代全程方案推荐。
+            // 每一行只回答“这张票自己用 31 天值不值”，不替代全程方案推荐。
             val recommended = option.isRecommended
             Surface(
                 modifier = Modifier.fillMaxWidth(),

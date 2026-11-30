@@ -22,7 +22,8 @@ data class PlannerInput(
     val convenienceCostCents: Int = 500,
     val horizonDays: Int = 180,
     val searchDays: Int = 90,
-    val validityDays: Int = 30,
+    // 官方：激活当日 + 之后 30 个自然日，共 31 个自然日（激活日也有效）。
+    val validityDays: Int = 31,
     val tieToleranceCents: Int = 100,
     val fareEffectiveDate: LocalDate = LocalDate.of(2026, 12, 1),
 ) {
