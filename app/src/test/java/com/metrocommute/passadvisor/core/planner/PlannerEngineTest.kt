@@ -38,6 +38,14 @@ class PlannerEngineTest {
     }
 
     @Test
+    fun `35次单票窗口节省不应高于45次`() {
+        val result = engine.plan(input(LocalDate.of(2026, 12, 1)), table)
+        val p35 = result.packageOptions.first { it.packageOption == PassPackage.RIDES_35 }
+        val p45 = result.packageOptions.first { it.packageOption == PassPackage.RIDES_45 }
+        assertTrue(p45.windowSavingsCents >= p35.windowSavingsCents)
+    }
+
+    @Test
     fun `春节前先买35次避免浪费`() {
         val result = engine.plan(input(LocalDate.of(2027, 1, 20)), table)
         val purchase = assertNotNullAndGet(result.firstPurchase)

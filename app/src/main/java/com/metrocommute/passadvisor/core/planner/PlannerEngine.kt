@@ -79,8 +79,8 @@ class PlannerEngine {
                 windowEnd = days[candidate.simulation.validityEndDay],
                 ridesUsed = candidate.simulation.used,
                 ridesWasted = candidate.simulation.leftover,
-                regularRidesInWindow = candidate.simulation.regularRides,
-                regularCostInWindowCents = candidate.simulation.regularCostCents,
+                regularRidesInWindow = candidate.simulation.windowRegularRides,
+                regularCostInWindowCents = candidate.simulation.windowRegularCostCents,
                 windowSavingsCents = candidate.windowSavingsCents,
                 purchaseWindowStart = maxOf(candidate.date.minusDays(7), SALE_START_DATE),
                 purchaseWindowEnd = candidate.date,
@@ -230,6 +230,8 @@ private sealed interface Choice {
 private data class PassSimulation(
     val regularCostCents: Int,
     val regularRides: Int,
+    val windowRegularCostCents: Int,
+    val windowRegularRides: Int,
     val endSpentCents: Int,
     val nextDay: Int,
     val lastDay: Int,
@@ -300,7 +302,7 @@ private class Solver(
             for (packageOption in packages) {
                 val simulation = simulatePass(day, packageOption, spent)
                 val windowBaseline = windowRegularCost(day, spent)
-                val windowSavings = windowBaseline - packageOption.priceCents - simulation.regularCostCents
+                val windowSavings = windowBaseline - packageOption.priceCents - simulation.windowRegularCostCents
                 // 只考虑在自身 30 天票期内就比全程常规票更省的票；
                 // 避免为了“给下一张票对齐周期”而先买一张本身亏钱的票。
                 if (windowSavings <= 0) continue
@@ -441,7 +443,7 @@ private class Solver(
                 val actual = preCost + packageOption.priceCents + simulation.regularCostCents +
                     actualCostFrom(simulation.nextDay, simulation.endSpentCents)
                 val windowBaseline = windowRegularCost(day, spent)
-                val windowSavings = windowBaseline - packageOption.priceCents - simulation.regularCostCents
+                val windowSavings = windowBaseline - packageOption.priceCents - simulation.windowRegularCostCents
                 if (windowSavings <= 0) continue
                 candidates += Candidate(
                     dayIndex = day,
@@ -495,7 +497,7 @@ private class Solver(
             val actual = preCost + packageOption.priceCents + simulation.regularCostCents +
                 actualCostFrom(simulation.nextDay, simulation.endSpentCents)
             val windowBaseline = windowRegularCost(day, spent)
-            val windowSavings = windowBaseline - packageOption.priceCents - simulation.regularCostCents
+            val windowSavings = windowBaseline - packageOption.priceCents - simulation.windowRegularCostCents
             if (windowSavings <= 0) continue
             val analysis = RequestedAnalysis(
                 requestedDate = days[day],
@@ -503,8 +505,8 @@ private class Solver(
                 windowEnd = days[simulation.validityEndDay],
                 ridesUsed = simulation.used,
                 ridesWasted = simulation.leftover,
-                regularRidesInWindow = simulation.regularRides,
-                regularCostInWindowCents = simulation.regularCostCents,
+                regularRidesInWindow = simulation.windowRegularRides,
+                regularCostInWindowCents = simulation.windowRegularCostCents,
                 windowSavingsCents = windowSavings,
                 actualCostCents = actual,
                 savingsVsBaselineCents = baselineCents - actual,
@@ -550,7 +552,7 @@ private class Solver(
                     preCostCents = preCost,
                     actualTotalCents = 0,
                     objectiveCents = 0,
-                    windowSavingsCents = windowBaseline - packageOption.priceCents - simulation.regularCostCents,
+                    windowSavingsCents = windowBaseline - packageOption.priceCents - simulation.windowRegularCostCents,
                 )
             }
             val best = candidates.maxWithOrNull(
@@ -636,9 +638,12 @@ private class Solver(
         } else {
             spentAfter
         }
+        val windowRegular = passWindowRegularCost(startDay, packageOption, spent)
         return PassSimulation(
             regularCostCents = regularCost,
             regularRides = regularRides,
+            windowRegularCostCents = windowRegular.first,
+            windowRegularRides = windowRegular.second,
             endSpentCents = endSpent,
             nextDay = nextDay,
             lastDay = lastDay,
@@ -646,6 +651,40 @@ private class Solver(
             used = used,
             leftover = remaining,
         )
+    }
+
+    /**
+     * 完整 30 天窗口内，票用完后仍需补的常规票成本/次数。
+     * 用于“窗口内省”的可比口径；不能用 simulatePass 的 regularCostCents，
+     * 因为后者在票提前用完时就停止累计。
+     */
+    private fun passWindowRegularCost(
+        startDay: Int,
+        packageOption: PassPackage,
+        spent: Int,
+    ): Pair<Int, Int> {
+        var remaining = packageOption.rides
+        var currentSpent = spent
+        var cost = 0
+        var rides = 0
+        val lastOffset = min(validityDays, n - startDay)
+        for (offset in 0 until lastOffset) {
+            val day = startDay + offset
+            if (calendar.isCommuteDay(days[day])) {
+                val use = min(remaining, ridesPerDay)
+                remaining -= use
+                var uncovered = ridesPerDay - use
+                while (uncovered > 0) {
+                    val charge = fares.applyRide(currentSpent)
+                    cost += charge.costCents
+                    rides += 1
+                    currentSpent = charge.spentAfterCents
+                    uncovered -= 1
+                }
+            }
+            currentSpent = nextSpent(day, currentSpent)
+        }
+        return cost to rides
     }
 
     private fun windowRegularCost(startDay: Int, spent: Int): Int {
@@ -671,3 +710,4 @@ private class Solver(
 
     private fun key(day: Int, spent: Int): Long = day.toLong() * 10_001L + spent.toLong()
 }
+

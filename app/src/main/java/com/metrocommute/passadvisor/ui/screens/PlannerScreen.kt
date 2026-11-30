@@ -474,17 +474,18 @@ private fun ComparisonCard(result: PlanResult) {
     if (result.packageOptions.isEmpty()) return
     SectionCard {
         SectionHeader(
-            title = "四档套餐对比",
-            subtitle = "“窗口内省”只比较激活后 30 天，不含买票麻烦成本",
+            title = "四档套餐单票对比",
+            subtitle = "单票自身 30 天账：票用完后按交通卡补足；不等于全程方案，首购日以顶部为准。",
         )
         Row(modifier = Modifier.fillMaxWidth()) {
             Text("套餐", modifier = Modifier.weight(1.1f), style = MaterialTheme.typography.labelMedium)
-            Text("最佳日", modifier = Modifier.weight(1.25f), style = MaterialTheme.typography.labelMedium)
+            Text("单票最佳日", modifier = Modifier.weight(1.25f), style = MaterialTheme.typography.labelMedium)
             Text("窗口内省", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
             Text("余次", modifier = Modifier.weight(0.65f), style = MaterialTheme.typography.labelMedium)
         }
         ThinDivider()
         result.packageOptions.forEach { option ->
+            // 每一行只回答“这张票自己用 30 天值不值”，不替代全程方案推荐。
             val recommended = option.isRecommended
             Surface(
                 modifier = Modifier.fillMaxWidth(),
