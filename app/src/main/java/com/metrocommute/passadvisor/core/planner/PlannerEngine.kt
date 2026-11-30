@@ -72,6 +72,7 @@ class PlannerEngine {
             val next = continuation.segments.filterIsInstance<PlanSegment.Pass>().firstOrNull()
             PurchaseRecommendation(
                 activationDate = candidate.date,
+                activationIsMakeupWorkday = calendar.isMakeupWorkday(candidate.date),
                 packageOption = candidate.packageOption,
                 priceCents = candidate.packageOption.priceCents,
                 validityDays = input.validityDays,

@@ -26,6 +26,7 @@ data class PlanResult(
 /** 推荐的下一次购票（首次或后续）。 */
 data class PurchaseRecommendation(
     val activationDate: LocalDate,
+    val activationIsMakeupWorkday: Boolean,
     val packageOption: PassPackage,
     val priceCents: Int,
     val validityDays: Int,

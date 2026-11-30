@@ -268,32 +268,26 @@ private fun InputCard(
             subtitle = "只影响本机测算，不会上传",
         )
         DatePickerField(
-            label = "计划开始用计次票",
+            label = "计划激活日",
             date = settings.planDate,
             onClick = onPickDate,
         )
 
         ThinDivider()
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("单程常规票价", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = "填交通卡/乘车码的单程扣款",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("单程常规票价", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = "填交通卡/乘车码的单程扣款",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             NumberField(
                 value = settings.fareYuan,
                 onValueChange = viewModel::setFareYuan,
                 range = 1..50,
                 label = "票价",
                 suffix = "元/次",
-                modifier = Modifier.width(150.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         FlowRow(
@@ -422,11 +416,13 @@ private fun ResultCard(result: PlanResult, settings: com.metrocommute.passadviso
     }
 
     val sameAsRequested = purchase.activationDate == result.startDate
+    val activationLabel = purchase.activationDate.formatMonthDayWeekCn() +
+        if (purchase.activationIsMakeupWorkday) "（调休上班）" else ""
     val background = MaterialTheme.colorScheme.primaryContainer
     val foreground = MaterialTheme.colorScheme.onPrimaryContainer
     SectionCard(containerColor = background) {
         Text(
-            text = if (sameAsRequested) "按计划买就行" else "先别买，等到 ${purchase.activationDate.formatMonthDayWeekCn()}",
+            text = if (sameAsRequested) "按计划买就行" else "先别买，等到 $activationLabel",
             style = MaterialTheme.typography.headlineSmall,
             color = foreground,
         )
@@ -520,6 +516,12 @@ private fun WhyCard(state: PlannerUiState, result: PlanResult) {
     val overlapping = table?.periods.orEmpty().filter {
         !it.start.isAfter(purchase.windowEnd) && !it.endInclusive.isBefore(purchase.activationDate)
     }
+    val requested = result.requestedAnalysis
+    val requestedOverlap = requested?.let { analysis ->
+        table?.periods.orEmpty().filter {
+            !it.start.isAfter(analysis.windowEnd) && !it.endInclusive.isBefore(analysis.requestedDate)
+        }
+    }.orEmpty()
     SectionCard {
         SectionHeader("为什么是这个日期？")
         BulletRow(
@@ -527,14 +529,29 @@ private fun WhyCard(state: PlannerUiState, result: PlanResult) {
                 "窗口内共 ${purchase.ridesUsed + purchase.regularRidesInWindow} 次通勤乘车；" +
                 "${purchase.ridesUsed} 次用票、${purchase.regularRidesInWindow} 次补常规票，票剩 ${purchase.ridesWasted} 次。",
         )
+        if (purchase.activationIsMakeupWorkday) {
+            BulletRow(
+                "${purchase.activationDate.formatFullCn()}是调休上班日；虽然落在周末，票期仍从这天开始。",
+            )
+        }
+        if (requested != null && requested.requestedDate != purchase.activationDate && requestedOverlap.isNotEmpty()) {
+            val names = requestedOverlap.joinToString("、") { it.name }
+            val days = requestedOverlap.sumOf { it.days }
+            BulletRow(
+                "如果按原计划 ${requested.requestedDate.formatFullCn()} 激活，票期会覆盖 $names 共 $days 天假，" +
+                    "票期内通勤日变少、次数更容易剩；所以建议顺延到 ${purchase.activationDate.formatMonthDayWeekCn()}。",
+            )
+        }
         if (overlapping.isNotEmpty()) {
             val names = overlapping.joinToString("、") { it.name }
             val days = overlapping.sumOf { it.days }
             BulletRow(
                 "票期与 $names 重叠，共 $days 天假；假期越多，计次票越容易用不完，所以要把激活日往后挪。",
             )
-        } else {
+        } else if (requested == null || requested.requestedDate == purchase.activationDate || requestedOverlap.isEmpty()) {
             BulletRow("票期内没有法定长假，30 天窗口能覆盖较多通勤日，不需要为了避假而等待。")
+        } else {
+            BulletRow("推荐票期避开了假期，30 天窗口能覆盖更完整的通勤日；这次等待是值得的。")
         }
         val monthly = result.initialSpentCents
         val regularNow = if (monthly >= 9_000) (state.settings.fareYuan * 90) else state.settings.fareYuan * 100

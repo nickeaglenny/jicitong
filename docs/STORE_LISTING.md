@@ -6,7 +6,7 @@
 
 - 应用名称：计次通
 - 包名：`com.metrocommute.passadvisor`
-- 版本：1.0.0（10000）
+- 版本：1.0.1（10001）
 - 类别：出行 / 工具
 - 价格：免费，无广告，无内购
 - 隐私政策 URL：`https://example.com/jicitong/privacy`（待替换）

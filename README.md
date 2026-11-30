@@ -60,7 +60,7 @@ scripts/           版本号维护脚本
 
 ## 版本
 
-当前 `1.0.0`（versionCode `10000`）。版本号规则、发布流程见 [docs/RELEASE.md](docs/RELEASE.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。
+当前 `1.0.1`（versionCode `10001`）。版本号规则、发布流程见 [docs/RELEASE.md](docs/RELEASE.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 文档
 

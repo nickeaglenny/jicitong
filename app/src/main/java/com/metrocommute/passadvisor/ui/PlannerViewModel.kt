@@ -61,8 +61,9 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun grantConsent() {
-        _state.update { it.copy(consentRequired = false) }
-        viewModelScope.launch { settingsRepository.setConsent(true) }
+        val updated = _state.value.settings.copy(consentGranted = true)
+        _state.update { it.copy(consentRequired = false, settings = updated) }
+        viewModelScope.launch { settingsRepository.save(updated) }
         recompute()
     }
 
@@ -131,8 +132,8 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
                             calendarStatus = CalendarStatus.Synced,
                             calendarHolidayDates = scan.holidayDates.keys,
                             calendarWorkdayDates = scan.workdayDates,
-                            calendarSummary = "已读取 ${scan.calendarsScanned} 个日历、${scan.eventsScanned} 个全天事件；" +
-                                "识别 ${scan.holidayDates.size} 个节假日、${scan.workdayDates.size} 个调休上班日。",
+                            calendarSummary = "已读取 ${scan.calendarsScanned} 个日历 / ${scan.eventsScanned} 个全天事件\n" +
+                                "识别 ${scan.holidayDates.size} 个节假日 / ${scan.workdayDates.size} 个调休上班日",
                         )
                     }
                 }
