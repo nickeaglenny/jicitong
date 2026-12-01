@@ -32,15 +32,15 @@ fun PrivacyConsentDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "计次通完全离线运行，不收集、不上传任何个人信息，也不需要注册或登录。",
+                    text = "计次通默认离线运行，不收集、不上传你的测算条件，也不需要注册或登录。",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    text = "你输入的票价、日期和通勤规律只保存在本机；应用没有申请网络权限。",
+                    text = "你输入的票价、日期和通勤规律只保存在本机。应用申请网络权限，仅在你主动点击“检查更新”时访问 HTTPS CDN，获取公开的节假日 JSON；不会上传这些设置。",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    text = "只有你主动开启“从日历补充节假日”时，应用才会读取本机日历中的全天事件标题和日期，用于识别法定节假日与调休上班日。读取仅在本机进行，不会上传、修改或删除日历；你可以拒绝授权，内置的国务院放假安排已足够使用。",
+                    text = "在线更新不是必需的；拒绝联网或更新失败时，应用继续使用内置的国务院放假安排和普通周末规则，全部测算仍可完成。应用不读取日历、定位、通讯录或存储。",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(

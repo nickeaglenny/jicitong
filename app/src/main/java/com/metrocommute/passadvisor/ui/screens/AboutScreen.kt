@@ -71,7 +71,7 @@ fun AboutScreen(onOpenPrivacy: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("计次通", style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        text = "上海地铁通勤计次票测算 · 完全离线",
+                        text = "上海地铁通勤计次票测算 · 默认离线，可手动更新",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -118,8 +118,14 @@ fun AboutScreen(onOpenPrivacy: () -> Unit) {
                     subtitle = "https://www.gov.cn/zhengce/content/202611/content_7085101.htm",
                     onClick = { uriHandler.openUri("https://www.gov.cn/zhengce/content/202611/content_7085101.htm") },
                 )
+                ThinDivider()
+                LinkRow(
+                    title = "holiday-cn：中国法定节假日数据（MIT）",
+                    subtitle = "https://github.com/NateScarlet/holiday-cn",
+                    onClick = { uriHandler.openUri("https://github.com/NateScarlet/holiday-cn") },
+                )
                 Text(
-                    text = "链接由系统浏览器打开；计次通本身不联网。",
+                    text = "链接由系统浏览器打开；应用仅在设置页点击“检查更新”时访问 holiday-cn 的 HTTPS CDN，失败自动回退内置数据。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -128,8 +134,9 @@ fun AboutScreen(onOpenPrivacy: () -> Unit) {
         item {
             SectionCard {
                 SectionHeader("隐私与数据")
-                BulletRow("不收集、不上传个人信息；无网络权限、无广告、无统计 SDK。")
-                BulletRow("日历权限为可选；读取仅在本机进行，可随时关闭。")
+                BulletRow("不收集、不上传个人信息；无广告、无统计 SDK。")
+                BulletRow("仅申请网络权限，用于设置页手动检查节假日更新；不读取日历、定位或存储。")
+                BulletRow("在线更新请求会向 jsDelivr/Fastly CDN 发送普通 HTTPS 请求，可能包含 IP 等网络元数据，详见隐私政策。")
                 BulletRow("本地设置可在“设置—清除本地数据”中删除。")
                 Button(onClick = onOpenPrivacy) { Text("查看隐私政策") }
             }

@@ -1,10 +1,5 @@
 package com.metrocommute.passadvisor.ui.screens
 
-import android.Manifest
-import android.content.Intent
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,8 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,7 +28,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,11 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import com.metrocommute.passadvisor.core.model.PassPackage
 import com.metrocommute.passadvisor.core.planner.PlanResult
 import com.metrocommute.passadvisor.core.planner.PlanSegment
@@ -62,7 +52,6 @@ import com.metrocommute.passadvisor.core.time.formatDateCn
 import com.metrocommute.passadvisor.core.time.formatMonthDayCn
 import com.metrocommute.passadvisor.core.time.formatMonthDayWeekCn
 import com.metrocommute.passadvisor.core.time.formatFullCn
-import com.metrocommute.passadvisor.ui.CalendarStatus
 import com.metrocommute.passadvisor.ui.PlannerUiState
 import com.metrocommute.passadvisor.ui.PlannerViewModel
 import com.metrocommute.passadvisor.ui.components.BulletRow
@@ -74,7 +63,6 @@ import com.metrocommute.passadvisor.ui.components.OptionalYuanField
 import com.metrocommute.passadvisor.ui.components.Pill
 import com.metrocommute.passadvisor.ui.components.SectionCard
 import com.metrocommute.passadvisor.ui.components.SectionHeader
-import com.metrocommute.passadvisor.ui.components.SettingRow
 import com.metrocommute.passadvisor.ui.components.ThinDivider
 import com.metrocommute.passadvisor.ui.formatPerRide
 import com.metrocommute.passadvisor.ui.formatYuan
@@ -93,21 +81,12 @@ import java.time.temporal.ChronoUnit
 fun PlannerScreen(
     state: PlannerUiState,
     viewModel: PlannerViewModel,
-    onOpenSettings: () -> Unit,
 ) {
-    val context = LocalContext.current
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showDetails by rememberSaveable { mutableStateOf(false) }
-    var showCalendarRationale by rememberSaveable { mutableStateOf(false) }
     val today = LocalDate.now()
     val displayDate = state.result?.startDate ?: state.settings.planDate
     val planDateAdjusted = state.result?.planDateAdjusted == true
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) viewModel.syncCalendar() else viewModel.onCalendarPermissionDenied()
-    }
 
     if (showDatePicker) {
         JiciDatePickerDialog(
@@ -117,26 +96,6 @@ fun PlannerScreen(
                 showDatePicker = false
                 viewModel.setPlanDate(date)
             },
-        )
-    }
-
-    if (showCalendarRationale) {
-        AlertDialog(
-            onDismissRequest = { showCalendarRationale = false },
-            title = { Text("读取本机日历") },
-            text = {
-                Text(
-                    text = "计次通只读取本机日历中未来约 18 个月的全天事件标题与日期，用于识别法定节假日和调休上班日。" +
-                        "读取仅在本机进行，不会上传、修改或删除日历。你可以拒绝，内置的国务院放假安排仍可正常使用。",
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    showCalendarRationale = false
-                    if (viewModel.hasCalendarPermission()) viewModel.syncCalendar() else permissionLauncher.launch(Manifest.permission.READ_CALENDAR)
-                }) { Text("继续") }
-            },
-            dismissButton = { TextButton(onClick = { showCalendarRationale = false }) { Text("取消") } },
         )
     }
 
@@ -184,7 +143,7 @@ fun PlannerScreen(
             }
         }
         state.result?.let { result ->
-            item { SettingsSummary(settings = state.settings, onOpenSettings = onOpenSettings) }
+            item { SettingsSummary(settings = state.settings) }
             item {
                 TextButton(onClick = { showDetails = !showDetails }) {
                     Text(if (showDetails) "收起详细方案" else "详细方案与原因")
@@ -195,20 +154,7 @@ fun PlannerScreen(
                 item { ComparisonCard(result = result) }
                 item { TimelineCard(result = result) }
                 item {
-                    HolidayCard(
-                        state = state,
-                        viewModel = viewModel,
-                        onOpenSettings = onOpenSettings,
-                        onRequestCalendar = { showCalendarRationale = true },
-                        onOpenAppSettings = {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    "package:${context.packageName}".toUri(),
-                                ),
-                            )
-                        },
-                    )
+                    HolidayCard(state = state)
                 }
                 if (result.warnings.isNotEmpty()) item { WarningCard(result) }
             }
@@ -396,7 +342,7 @@ private fun NextPurchaseBlock(
 }
 
 @Composable
-private fun SettingsSummary(settings: AppSettings, onOpenSettings: () -> Unit) {
+private fun SettingsSummary(settings: AppSettings) {
     val packageLabel = settings.fixedPackageRides?.let { "${it}次" } ?: "自动"
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
@@ -408,7 +354,6 @@ private fun SettingsSummary(settings: AppSettings, onOpenSettings: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = onOpenSettings) { Text("设置") }
     }
 }
 
@@ -593,17 +538,14 @@ private fun TimelineCard(result: PlanResult) {
 @Composable
 private fun HolidayCard(
     state: PlannerUiState,
-    viewModel: PlannerViewModel,
-    onOpenSettings: () -> Unit,
-    onRequestCalendar: () -> Unit,
-    onOpenAppSettings: () -> Unit,
 ) {
     val result = state.result ?: return
-    val holidays = state.holidayTable?.upcoming(result.startDate, 120).orEmpty()
+    val table = state.holidayTable
+    val holidays = table?.upcoming(result.startDate, 120).orEmpty()
     SectionCard {
         SectionHeader(
             title = "节假日与调休",
-            subtitle = "内置国务院办公厅放假安排；调休上班日已计入",
+            subtitle = table?.let { "来源：${it.sourceName}" } ?: "内置数据缺失",
         )
         if (holidays.isEmpty()) {
             Text(
@@ -620,40 +562,13 @@ private fun HolidayCard(
             }
         }
         ThinDivider()
-        SettingRow(
-            title = "从系统日历补充",
-            subtitle = when (state.calendarStatus) {
-                CalendarStatus.Disabled -> "未开启；内置数据已够用"
-                CalendarStatus.PermissionMissing -> "需要日历权限；也可以继续用内置数据"
-                CalendarStatus.Synced -> state.calendarSummary ?: "已读取本机日历"
-                CalendarStatus.Denied -> "未授权；继续用内置数据"
-                CalendarStatus.Error -> state.calendarSummary ?: "读取失败"
-            },
-            trailing = {
-                Switch(
-                    checked = state.settings.calendarSyncEnabled,
-                    onCheckedChange = { enabled ->
-                        if (enabled) onRequestCalendar() else viewModel.disableCalendarSync()
-                    },
-                )
-            },
+        Text(
+            text = table?.let {
+                "数据版本 ${it.version} · 覆盖 ${it.coverageStart} 至 ${it.coverageEnd}\n可在“设置—节假日数据”手动检查更新"
+            } ?: "未找到内置节假日数据，测算仍会按普通周末处理。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (state.calendarStatus == CalendarStatus.Denied || state.calendarStatus == CalendarStatus.Error) {
-            TextButton(onClick = onOpenAppSettings) { Text("去系统设置") }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = state.holidayTable?.let { "内置数据 ${it.version} · ${it.sourceName}" } ?: "内置数据缺失",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onOpenSettings) { Text("管理") }
-        }
     }
 }
 

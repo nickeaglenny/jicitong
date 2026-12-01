@@ -41,7 +41,6 @@ class SettingsRepository(private val context: Context) {
             preferences[KEY_SPENT_OVERRIDE] = settings.monthlySpentOverrideYuan ?: NO_VALUE
             preferences[KEY_FIXED_PACKAGE] = settings.fixedPackageRides ?: NO_VALUE
             preferences[KEY_CONVENIENCE] = settings.convenienceYuan
-            preferences[KEY_CALENDAR_SYNC] = settings.calendarSyncEnabled
             preferences[KEY_EXTRA_REST] = settings.extraRestDays.sorted().joinToString(",") { it.toEpochDay().toString() }
             preferences[KEY_EXTRA_WORK] = settings.extraWorkDays.sorted().joinToString(",") { it.toEpochDay().toString() }
         }
@@ -75,7 +74,6 @@ class SettingsRepository(private val context: Context) {
             monthlySpentOverrideYuan = spentOverride.takeIf { it >= 0 },
             fixedPackageRides = fixedPackage.takeIf { it > 0 },
             convenienceYuan = preferences[KEY_CONVENIENCE] ?: defaults.convenienceYuan,
-            calendarSyncEnabled = preferences[KEY_CALENDAR_SYNC] ?: defaults.calendarSyncEnabled,
             extraRestDays = parseDates(preferences[KEY_EXTRA_REST]),
             extraWorkDays = parseDates(preferences[KEY_EXTRA_WORK]),
         )
@@ -99,7 +97,6 @@ class SettingsRepository(private val context: Context) {
         private val KEY_SPENT_OVERRIDE = intPreferencesKey("monthly_spent_override_yuan")
         private val KEY_FIXED_PACKAGE = intPreferencesKey("fixed_package_rides")
         private val KEY_CONVENIENCE = intPreferencesKey("convenience_yuan")
-        private val KEY_CALENDAR_SYNC = booleanPreferencesKey("calendar_sync_enabled")
         private val KEY_EXTRA_REST = stringPreferencesKey("extra_rest_days")
         private val KEY_EXTRA_WORK = stringPreferencesKey("extra_work_days")
     }

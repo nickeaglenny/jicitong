@@ -12,7 +12,6 @@ data class AppSettings(
     val monthlySpentOverrideYuan: Int? = null,
     val fixedPackageRides: Int? = null,
     val convenienceYuan: Int = 5,
-    val calendarSyncEnabled: Boolean = false,
     val extraRestDays: Set<LocalDate> = emptySet(),
     val extraWorkDays: Set<LocalDate> = emptySet(),
 ) {

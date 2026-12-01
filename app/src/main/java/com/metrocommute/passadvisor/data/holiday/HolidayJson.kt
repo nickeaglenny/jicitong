@@ -3,6 +3,7 @@ package com.metrocommute.passadvisor.data.holiday
 import com.metrocommute.passadvisor.core.model.HolidayPeriod
 import com.metrocommute.passadvisor.core.model.HolidayTable
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
 
@@ -31,6 +32,20 @@ object HolidayJson {
             notes = dto.notes,
         )
     }
+
+    fun encode(table: HolidayTable): String = json.encodeToString(
+        HolidayFileDto(
+            version = table.version,
+            generatedAt = table.generatedAt.toString(),
+            sourceName = table.sourceName,
+            sourceUrl = table.sourceUrl,
+            coverageStart = table.coverageStart.toString(),
+            coverageEnd = table.coverageEnd.toString(),
+            periods = table.periods.map { HolidayPeriodDto(it.name, it.start.toString(), it.endInclusive.toString()) },
+            makeupWorkdays = table.makeupWorkdays.sorted().map(LocalDate::toString),
+            notes = table.notes,
+        ),
+    )
 }
 
 @Serializable

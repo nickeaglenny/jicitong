@@ -11,8 +11,9 @@
 
 ## 功能
 
-- 离线优先：无网络权限、无账号、无广告、无统计 SDK。
-- 内置 2027 年国务院办公厅放假与调休安排；可选读取本机日历补充。
+- 默认离线：无账号、无广告、无统计 SDK；仅在“设置—节假日数据”中手动点击时联网更新节假日。
+- 内置国务院办公厅放假与调休安排；可选从 [holiday-cn](https://github.com/NateScarlet/holiday-cn)（MIT）更新，失败自动回退内置数据。
+- 只申请 INTERNET 权限；不读取日历、定位、存储、通讯录等。
 - 逐日成本模型：计次票 31 天有效（激活日 + 30 个自然日）、过期作废、同一时间仅持一份、用完才能续购。
 - 计次票金额与乘次不计入满 90 元累计；常规票满 90 元后后续 9 折。
 - 四档套餐对比、推荐激活日、购买提醒、逐日方案与节省金额。
@@ -47,8 +48,8 @@ Windows 下使用 `gradlew.bat`。首次构建需要能访问 Google Maven / Mav
 ```text
 app/
   src/main/java/com/metrocommute/passadvisor/
-    core/            纯 Kotlin 领域层：票价、日历、决策引擎
-    data/            节假日 JSON、系统日历、DataStore 设置
+core/            纯 Kotlin 领域层：票价、通勤日历、决策引擎
+    data/            节假日 JSON/在线更新、DataStore 设置
     ui/              Compose 界面、ViewModel、主题
   src/main/assets/holidays_cn.json   内置放假安排
   src/main/res/raw/                  隐私政策、用户协议、更新记录
@@ -60,7 +61,7 @@ scripts/           版本号维护脚本
 
 ## 版本
 
-当前 `1.1.4`（versionCode `10104`）。版本号规则、发布流程见 [docs/RELEASE.md](docs/RELEASE.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。
+当前 `1.2.0`（versionCode `10200`）。版本号规则、发布流程见 [docs/RELEASE.md](docs/RELEASE.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 文档
 
@@ -78,15 +79,14 @@ scripts/           版本号维护脚本
 
 - 只建模“每个通勤日固定乘 N 次”的通勤，不处理临时出行、加班、打车接驳。
 - 计次票有效期按官方“激活当日及之后 30 个自然日”，共 31 天（含激活日）；如官方到期日不同，以官方为准。
-- 内置节假日数据覆盖至 2027-12-31；之后按周末推算，可在设置中手动补充。
+- 内置节假日数据覆盖至 2027-12-31；之后按周末推算，可在设置中手动检查在线更新或补充额外日期。
+- 在线更新依赖 jsDelivr/Fastly，网络不可用、CDN 故障或数据未发布时会失败并继续使用当前/内置数据。
 - 不跟踪已购票的剩余次数；请在每次购票前重新测算。
 - 满额优惠按同一支付渠道估算；混用交通卡与乘车码时实际累计可能不同。
 
 ## 许可
 
 应用代码采用 MIT License，见 [LICENSE](LICENSE)。AndroidX、Kotlin、kotlinx.serialization 等依赖遵循各自 Apache-2.0 许可，见 [NOTICE](NOTICE)。
-
-
 
 
 

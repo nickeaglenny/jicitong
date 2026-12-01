@@ -132,7 +132,6 @@ fun JiciTongApp() {
                     PlannerScreen(
                         state = state,
                         viewModel = viewModel,
-                        onOpenSettings = { navController.navigate(ROUTE_SETTINGS) },
                     )
                 }
                 composable(ROUTE_SETTINGS) {

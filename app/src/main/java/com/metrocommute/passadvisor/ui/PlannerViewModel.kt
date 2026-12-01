@@ -6,7 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.metrocommute.passadvisor.core.model.PassPackage
 import com.metrocommute.passadvisor.core.planner.PlannerEngine
 import com.metrocommute.passadvisor.core.planner.PlannerInput
-import com.metrocommute.passadvisor.data.calendar.CalendarHolidayReader
+import com.metrocommute.passadvisor.core.time.formatDateCn
+import com.metrocommute.passadvisor.data.holiday.HolidayRemoteRepository
 import com.metrocommute.passadvisor.data.holiday.HolidayRepository
 import com.metrocommute.passadvisor.data.settings.AppSettings
 import com.metrocommute.passadvisor.data.settings.SettingsRepository
@@ -25,7 +26,7 @@ import java.time.LocalDate
 class PlannerViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsRepository = SettingsRepository(application)
     private val holidayRepository = HolidayRepository(application)
-    private val calendarReader = CalendarHolidayReader(application)
+    private val remoteHolidayRepository = HolidayRemoteRepository()
     private val engine = PlannerEngine()
 
     private val _state = MutableStateFlow(PlannerUiState())
@@ -48,16 +49,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
                 consentRequired = !settings.consentGranted,
             )
         }
-        if (settings.calendarSyncEnabled) {
-            if (calendarReader.hasPermission()) {
-                syncCalendar()
-            } else {
-                _state.update { it.copy(calendarStatus = CalendarStatus.PermissionMissing) }
-                recompute()
-            }
-        } else {
-            recompute()
-        }
+        recompute()
     }
 
     fun grantConsent() {
@@ -114,77 +106,67 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         )
     }
 
-    fun hasCalendarPermission(): Boolean = calendarReader.hasPermission()
-
-    fun syncCalendar() {
+    /** 只在用户主动点击时联网；失败继续使用当前/内置数据。 */
+    fun checkHolidayUpdate() {
+        if (_state.value.holidayUpdateStatus == HolidayUpdateStatus.Loading) return
+        val year = _state.value.settings.planDate.year
+        _state.update {
+            it.copy(
+                holidayUpdateStatus = HolidayUpdateStatus.Loading,
+                holidayUpdateMessage = null,
+            )
+        }
         viewModelScope.launch {
-            if (!calendarReader.hasPermission()) {
-                _state.update { it.copy(calendarStatus = CalendarStatus.PermissionMissing) }
-                return@launch
-            }
-            val settings = _state.value.settings.copy(calendarSyncEnabled = true)
-            settingsRepository.save(settings)
-            _state.update { it.copy(settings = settings) }
-            runCatching { calendarReader.scan() }
-                .onSuccess { scan ->
+            remoteHolidayRepository.fetch(year)
+                .onSuccess { table ->
+                    val saved = holidayRepository.saveRemote(table)
                     _state.update {
                         it.copy(
-                            calendarStatus = CalendarStatus.Synced,
-                            calendarHolidayDates = scan.holidayDates.keys,
-                            calendarWorkdayDates = scan.workdayDates,
-                            calendarSummary = "已读取 ${scan.calendarsScanned} 个日历 / ${scan.eventsScanned} 个全天事件\n" +
-                                "识别 ${scan.holidayDates.size} 个节假日 / ${scan.workdayDates.size} 个调休上班日",
+                            holidayTable = table,
+                            holidayUpdateStatus = HolidayUpdateStatus.Success,
+                            holidayUpdateMessage = if (saved) {
+                                "已更新 ${table.version}，覆盖 ${table.coverageStart.formatDateCn()} 至 ${table.coverageEnd.formatDateCn()}"
+                            } else {
+                                "已取得 ${table.version}，但缓存写入失败；本次可用，重启后可能回退"
+                            },
                         )
                     }
+                    recompute()
                 }
                 .onFailure { error ->
                     _state.update {
                         it.copy(
-                            calendarStatus = CalendarStatus.Error,
-                            calendarSummary = error.message ?: "读取日历失败",
+                            holidayUpdateStatus = HolidayUpdateStatus.Error,
+                            holidayUpdateMessage = "更新失败：${error.message ?: "网络不可用"}；继续使用当前数据",
                         )
                     }
                 }
+        }
+    }
+
+    fun resetHolidayData() {
+        viewModelScope.launch {
+            val bundled = holidayRepository.clearRemote()
+            _state.update {
+                it.copy(
+                    holidayTable = bundled,
+                    holidayUpdateStatus = HolidayUpdateStatus.Idle,
+                    holidayUpdateMessage = "已恢复内置节假日数据",
+                )
+            }
             recompute()
         }
-    }
-
-    fun disableCalendarSync() {
-        val settings = _state.value.settings.copy(calendarSyncEnabled = false)
-        _state.update {
-            it.copy(
-                settings = settings,
-                calendarStatus = CalendarStatus.Disabled,
-                calendarHolidayDates = emptySet(),
-                calendarWorkdayDates = emptySet(),
-                calendarSummary = null,
-            )
-        }
-        viewModelScope.launch { settingsRepository.save(settings) }
-        recompute()
-    }
-
-    fun onCalendarPermissionDenied() {
-        val settings = _state.value.settings.copy(calendarSyncEnabled = false)
-        _state.update {
-            it.copy(
-                settings = settings,
-                calendarStatus = CalendarStatus.Denied,
-                calendarSummary = "未授权日历，继续使用内置节假日数据。",
-            )
-        }
-        viewModelScope.launch { settingsRepository.save(settings) }
-        recompute()
     }
 
     fun clearAllData() {
         viewModelScope.launch {
             settingsRepository.clearAll()
+            val bundled = holidayRepository.clearRemote()
             _state.update {
                 PlannerUiState(
                     loading = false,
                     settings = AppSettings(),
-                    holidayTable = it.holidayTable,
+                    holidayTable = bundled,
                     consentRequired = true,
                 )
             }
@@ -206,16 +188,13 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
             delay(60)
             val snapshot = _state.value
             val settings = snapshot.settings
-            val includeCalendar = settings.calendarSyncEnabled
             val input = PlannerInput(
                 planDate = settings.planDate,
                 fareCents = settings.fareYuan * 100,
                 ridesPerCommuteDay = settings.ridesPerCommuteDay,
                 workdays = settings.workdays,
-                extraRestDays = settings.extraRestDays +
-                    if (includeCalendar) snapshot.calendarHolidayDates else emptySet(),
-                extraWorkDays = settings.extraWorkDays +
-                    if (includeCalendar) snapshot.calendarWorkdayDates else emptySet(),
+                extraRestDays = settings.extraRestDays,
+                extraWorkDays = settings.extraWorkDays,
                 monthlySpentOverrideCents = settings.monthlySpentOverrideYuan?.times(100),
                 fixedPackage = PassPackage.fromRides(settings.fixedPackageRides),
                 convenienceCostCents = settings.convenienceYuan * 100,
