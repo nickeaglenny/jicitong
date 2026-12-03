@@ -9,6 +9,8 @@
 
 > 非官方应用，与上海申通地铁集团有限公司无关联。票价、计次票与优惠规则以官方公告为准。
 
+![计次通主界面](docs/screenshots/main-1.2.0.png)
+
 ## 功能
 
 - 默认离线：无账号、无广告、无统计 SDK；仅在“设置—节假日数据”中手动点击时联网更新节假日。
@@ -87,6 +89,5 @@ scripts/           版本号维护脚本
 ## 许可
 
 应用代码采用 MIT License，见 [LICENSE](LICENSE)。AndroidX、Kotlin、kotlinx.serialization 等依赖遵循各自 Apache-2.0 许可，见 [NOTICE](NOTICE)。
-
 
 
