@@ -16,9 +16,9 @@
 
 ## 主界面
 
-![计次通主界面](https://raw.githubusercontent.com/OWNER/REPO/main/docs/screenshots/main-1.2.0.png)
+![计次通主界面](https://raw.githubusercontent.com/nickeaglenny/jicitong/main/docs/screenshots/main-1.2.0.png)
 
-> 上传 Release 时把 `main-1.2.0.png` 拖进说明编辑框即可自动生成图片链接；或把上面的 `OWNER/REPO` 换成你的 GitHub 用户名和仓库名。
+> 如果图片没有显示，把 `main-1.2.0.png` 拖进 Release 说明编辑框，GitHub 会自动生成附件链接。
 
 ## 说明
 
