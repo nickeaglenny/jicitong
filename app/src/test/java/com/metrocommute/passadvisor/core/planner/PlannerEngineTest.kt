@@ -51,6 +51,17 @@ class PlannerEngineTest {
     }
 
     @Test
+    fun `9元票价时45次票更划算`() {
+        val result = engine.plan(input(LocalDate.of(2026, 12, 1), fareCents = 900), table)
+        val purchase = assertNotNullAndGet(result.firstPurchase)
+        assertEquals(PassPackage.RIDES_45, purchase.packageOption)
+        assertEquals(LocalDate.of(2026, 12, 1), purchase.activationDate)
+        assertEquals(45, purchase.ridesUsed)
+        assertTrue(purchase.windowSavingsCents > 10_000)
+        assertTrue(result.savingsCents > 50_000)
+    }
+
+    @Test
     fun `35次单票窗口节省不应高于45次`() {
         val result = engine.plan(input(LocalDate.of(2026, 12, 1)), table)
         val p35 = result.packageOptions.first { it.packageOption == PassPackage.RIDES_35 }

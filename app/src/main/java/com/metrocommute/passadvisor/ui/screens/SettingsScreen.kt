@@ -44,6 +44,7 @@ import com.metrocommute.passadvisor.ui.PlannerUiState
 import com.metrocommute.passadvisor.ui.PlannerViewModel
 import com.metrocommute.passadvisor.ui.components.BulletRow
 import com.metrocommute.passadvisor.ui.components.JiciDatePickerDialog
+import com.metrocommute.passadvisor.ui.components.NumberField
 import com.metrocommute.passadvisor.ui.components.OptionalYuanField
 import com.metrocommute.passadvisor.ui.components.SectionCard
 import com.metrocommute.passadvisor.ui.components.SectionHeader
@@ -104,6 +105,14 @@ fun SettingsScreen(
         item {
             SectionCard {
                 SectionHeader("通勤规律", "决定每月大约能坐多少次")
+                NumberField(
+                    value = settings.fareYuan,
+                    onValueChange = viewModel::setFareYuan,
+                    range = 1..50,
+                    label = "单程常规票价",
+                    suffix = "元",
+                )
+                ThinDivider()
                 Text("每周哪几天上班", style = MaterialTheme.typography.bodyMedium)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(7.dp),

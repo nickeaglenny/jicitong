@@ -27,6 +27,7 @@ JVM 单元测试（`./gradlew :app:testDebugUnitTest`）覆盖：
 | 首屏决策：不买 | 3 元票价返回 NoPass |
 | 单票窗口口径 | 2026-12-01 场景中 45 次的窗口节省不低于 35 次 |
 | 续购一致性 | 12/1 首购卡的续购日与 1/1 重新测算的首购日一致 |
+| 自定义票价 | 9 元票价时 Dec1 仍推荐 45 次，窗口节省 >100 元 |
 
 当前结果：26 个测试全部通过（2026-11-30）。
 
@@ -110,6 +111,7 @@ JVM 单元测试（`./gradlew :app:testDebugUnitTest`）覆盖：
 - [ ] `lintDebug` 无 error。
 - [ ] `assembleRelease` 使用正式签名；安装后包名无 `.debug`。
 - [ ] APK 权限仅 `INTERNET`；无 `READ_CALENDAR`、定位、存储等。
+
 
 
 
